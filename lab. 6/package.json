@@ -1,0 +1,12 @@
+{
+  "name": "lab6-wasm",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "asc assembly/index.ts -o filter.wasm -O3 --noAssert --runtime stub",
+    "serve": "node serve.js"
+  },
+  "devDependencies": {
+    "assemblyscript": "^0.28.21"
+  }
+}

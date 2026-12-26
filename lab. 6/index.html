@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JavaScript vs WebAssembly — Image Filter Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f1efe9;
+  --surface: #ffffff;
+  --surface-alt: #f7f6f2;
+  --ink: #162028;
+  --muted: #5a6772;
+  --rule: #dbd7cd;
+  --accent: #0d5c73;
+  --accent-dark: #084354;
+  --js: #d69316;
+  --wasm: #3858d6;
+  --copy: #b83b6a;
+  --ok: #157347;
+  --err: #b42318;
+  --radius: 14px;
+  --font-ar: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: radial-gradient(950px 420px at 90% -10%, rgba(13, 92, 115, 0.08), transparent 60%), var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ar);
+  font-size: 15.5px;
+  line-height: 1.65;
+}
+
+.wrap {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 32px 20px 64px;
+}
+
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 18px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-top: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 24px 28px;
+  margin-bottom: 22px;
+  box-shadow: 0 6px 20px rgba(22, 32, 40, 0.045);
+}
+
+.eyebrow {
+  display: inline-block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+  background: rgba(13, 92, 115, 0.09);
+  padding: 3px 11px;
+  border-radius: 999px;
+  margin-bottom: 8px;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(25px, 4vw, 37px);
+  font-weight: 700;
+  line-height: 1.22;
+}
+
+.sub {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  max-width: 64ch;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  direction: ltr;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--surface-alt);
+  border: 1px solid var(--rule);
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2.5px;
+  flex: none;
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+@media (max-width: 720px) {
+  .kpis { grid-template-columns: 1fr; }
+}
+
+.kpi {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  padding: 14px 18px;
+  box-shadow: 0 3px 12px rgba(22, 32, 40, 0.03);
+}
+
+.kpi-label {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.kpi-val {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+  direction: ltr;
+  text-align: right;
+}
+
+section {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 24px 28px;
+  margin-bottom: 22px;
+  box-shadow: 0 6px 20px rgba(22, 32, 40, 0.035);
+}
+
+h2 {
+  margin: 0 0 14px;
+  font-size: 19.5px;
+  font-weight: 700;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+button, select {
+  font-family: var(--font-ar);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 9px 16px;
+  border-radius: 9px;
+  border: 1px solid var(--rule);
+  background: var(--surface-alt);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+}
+
+button:active:not(:disabled) { transform: translateY(1px); }
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+button.primary:hover:not(:disabled) { background: var(--accent-dark); }
+button:hover:not(:disabled):not(.primary) {
+  background: #eae7df;
+  border-color: #c3bdb0;
+}
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+button:focus-visible, select:focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.status {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface-alt);
+  border: 1px solid var(--rule);
+  padding: 7px 12px;
+  border-radius: 9px;
+  direction: ltr;
+}
+
+.note {
+  margin: 8px 0 16px;
+  font-size: 13.8px;
+  color: var(--muted);
+  max-width: 86ch;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+}
+
+table {
+  width: 100%;
+  min-width: 740px;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+}
+
+th, td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--rule);
+  text-align: right;
+}
+
+th:nth-child(1), td:nth-child(1),
+th:nth-child(2), td:nth-child(2) { text-align: left; }
+
+thead th {
+  background: var(--surface-alt);
+  border-bottom: 2px solid var(--accent);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: rgba(13, 92, 115, 0.045); }
+
+.speedup {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  background: rgba(21, 115, 71, 0.1);
+  color: var(--ok);
+}
+
+.speedup.slow {
+  background: rgba(214, 147, 22, 0.14);
+  color: #9a6700;
+}
+
+.check {
+  margin-top: 12px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  direction: ltr;
+  text-align: left;
+}
+.check.ok { color: var(--ok); }
+.check.err { color: var(--err); }
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.chart-card {
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+  padding: 14px 16px;
+  background: var(--surface-alt);
+}
+
+.chart-card h3 {
+  margin: 0 0 10px;
+  font-size: 14.5px;
+  font-weight: 700;
+  direction: ltr;
+  text-align: left;
+}
+
+.stage {
+  margin-top: 14px;
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+canvas {
+  max-width: 100%;
+  height: auto;
+  border-radius: 11px;
+  border: 1px solid var(--rule);
+  background: #0d1318;
+}
+
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="masthead">
+    <div>
+      <div class="eyebrow">المعمل 6 · Client Performance</div>
+      <h1>مقارنة JavaScript مقابل WebAssembly</h1>
+      <p class="sub">قياس أداء فلاتر Grayscale و Blur (radius 3) على صور مربعة من 256×256 إلى 2048×2048.</p>
+    </div>
+    <ul class="legend">
+      <li><span class="swatch" style="background:var(--js)"></span>JavaScript</li>
+      <li><span class="swatch" style="background:var(--wasm)"></span>Wasm compute</li>
+      <li><span class="swatch" style="background:var(--copy)"></span>Wasm + copy</li>
+    </ul>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi-label">أقصى تسريع (Wasm compute)</div>
+      <div class="kpi-val" id="kpiCompute">—</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">أقصى تسريع (Wasm + copy)</div>
+      <div class="kpi-val" id="kpiCopy">—</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">حالة تطابق Pixels</div>
+      <div class="kpi-val" id="kpiMatch">—</div>
+    </div>
+  </div>
+
+  <section>
+    <h2>1. Benchmark</h2>
+    <div class="toolbar">
+      <button class="primary" id="run">Run benchmark</button>
+      <button id="csv" disabled>Export CSV</button>
+      <span class="status" id="status">Loading filter.wasm…</span>
+    </div>
+    <p class="note">
+      يتم تشغيل warm-up مرة واحدة ثم 7 محاولات ويُعرض الـ median. عمود <strong>Wasm compute</strong> يقيس الحساب داخل الذاكرة فقط، بينما <strong>Wasm + copy</strong> يضيف نسخ الـ buffers ذهاباً وإياباً بين JavaScript و WebAssembly.
+    </p>
+    <div class="table-wrap">
+      <table id="tbl">
+        <thead>
+          <tr>
+            <th>Size</th>
+            <th>Filter</th>
+            <th>JS (ms)</th>
+            <th>Wasm compute (ms)</th>
+            <th>Wasm + copy (ms)</th>
+            <th>JS ÷ compute</th>
+            <th>JS ÷ copy</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="check" id="check"></div>
+    <div class="charts" id="charts"></div>
+  </section>
+
+  <section>
+    <h2>2. Live Webcam Filter</h2>
+    <div class="toolbar">
+      <button class="primary" id="camBtn">Start camera</button>
+      <select id="engine" aria-label="Engine">
+        <option value="wasm">WebAssembly</option>
+        <option value="js">JavaScript</option>
+      </select>
+      <select id="filter" aria-label="Filter">
+        <option value="gray">Grayscale</option>
+        <option value="blur">Blur</option>
+      </select>
+      <span class="status" id="camstat">Camera is off.</span>
+    </div>
+    <p class="note">
+      يُرسَم كل إطار على Canvas ويُطبَّق الفلتر المحدد (مع احتساب الـ copy لـ WebAssembly)، ثم يُعرض المتوسط خلال آخر ثانية.
+    </p>
+    <div class="stage">
+      <video id="video" class="hidden" playsinline muted></video>
+      <canvas id="cv" width="640" height="480"></canvas>
+    </div>
+  </section>
+</main>
+
+<script>
+const SIZES = [256, 512, 1024, 2048];
+const RUNS = 7;
+const RADIUS = 3;
+const BASE = 65536;
+const PAGE = 65536;
+let wasm, mem;
+
+function jsGray(d, px) {
+  for (let i = 0; i < px; i++) {
+    const p = i << 2;
+    const y = (77 * d[p] + 150 * d[p + 1] + 29 * d[p + 2]) >> 8;
+    d[p] = y; d[p + 1] = y; d[p + 2] = y;
+  }
+}
+
+function jsBlur(src, tmp, dst, w, h, r) {
+  const n = 2 * r + 1;
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      let sr = 0, sg = 0, sb = 0;
+      for (let k = -r; k <= r; k++) {
+        const xx = x + k < 0 ? 0 : (x + k >= w ? w - 1 : x + k);
+        const p = (row + xx) << 2;
+        sr += src[p]; sg += src[p + 1]; sb += src[p + 2];
+      }
+      const q = (row + x) << 2;
+      tmp[q] = (sr / n) | 0; tmp[q + 1] = (sg / n) | 0; tmp[q + 2] = (sb / n) | 0; tmp[q + 3] = 255;
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let sr = 0, sg = 0, sb = 0;
+      for (let k = -r; k <= r; k++) {
+        const yy = y + k < 0 ? 0 : (y + k >= h ? h - 1 : y + k);
+        const p = (yy * w + x) << 2;
+        sr += tmp[p]; sg += tmp[p + 1]; sb += tmp[p + 2];
+      }
+      const q = (y * w + x) << 2;
+      dst[q] = (sr / n) | 0; dst[q + 1] = (sg / n) | 0; dst[q + 2] = (sb / n) | 0; dst[q + 3] = 255;
+    }
+  }
+}
+
+async function loadWasm() {
+  const res = await fetch("filter.wasm");
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  const buf = await res.arrayBuffer();
+  const { instance } = await WebAssembly.instantiate(buf, { env: { abort() {} } });
+  wasm = instance.exports;
+  mem = wasm.memory;
+}
+
+function ensure(bytes) {
+  const need = Math.ceil((BASE + bytes) / PAGE) - mem.buffer.byteLength / PAGE;
+  if (need > 0) mem.grow(need);
+}
+
+const median = arr => {
+  const s = [...arr].sort((a, b) => a - b);
+  return s[s.length >> 1];
+};
+const tick = () => new Promise(r => setTimeout(r, 0));
+const fmt = v => (v < 10 ? v.toFixed(2) : v.toFixed(1));
+
+function makeImage(size) {
+  const d = new Uint8Array(size * size * 4);
+  let s = 12345;
+  for (let i = 0; i < d.length; i += 4) {
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    d[i] = s & 255;
+    d[i + 1] = (s >> 8) & 255;
+    d[i + 2] = (s >> 16) & 255;
+    d[i + 3] = 255;
+  }
+  return d;
+}
+
+function measure(fn) {
+  const t0 = performance.now();
+  fn();
+  return performance.now() - t0;
+}
+
+let results = [];
+
+async function benchmark() {
+  const status = document.getElementById("status");
+  const tbody = document.querySelector("#tbl tbody");
+  tbody.innerHTML = "";
+  results = [];
+  let allMatch = true;
+
+  for (const size of SIZES) {
+    const px = size * size;
+    const n = px * 4;
+    const base = makeImage(size);
+    ensure(3 * n);
+    const A = BASE, B = BASE + n, C = BASE + 2 * n;
+    const wa = new Uint8Array(mem.buffer, A, n);
+    const wc = new Uint8Array(mem.buffer, C, n);
+    const js1 = new Uint8Array(n), js2 = new Uint8Array(n), js3 = new Uint8Array(n), out = new Uint8Array(n);
+
+    for (const op of ["gray", "blur"]) {
+      status.textContent = `${size}x${size} · ${op === "gray" ? "Grayscale" : "Blur"}`;
+      await tick();
+      const tJs = [], tW = [], tWC = [];
+
+      for (let i = 0; i <= RUNS; i++) {
+        let a, b, c;
+        if (op === "gray") {
+          js1.set(base); a = measure(() => jsGray(js1, px));
+          wa.set(base); b = measure(() => wasm.grayscale(A, px));
+          c = measure(() => { wa.set(base); wasm.grayscale(A, px); out.set(wa); });
+        } else {
+          js1.set(base); a = measure(() => jsBlur(js1, js2, js3, size, size, RADIUS));
+          wa.set(base); b = measure(() => wasm.blur(A, B, C, size, size, RADIUS));
+          c = measure(() => { wa.set(base); wasm.blur(A, B, C, size, size, RADIUS); out.set(wc); });
+        }
+        if (i > 0) { tJs.push(a); tW.push(b); tWC.push(c); }
+        await tick();
+      }
+
+      let same = true;
+      if (op === "gray") {
+        js1.set(base); jsGray(js1, px);
+        wa.set(base); wasm.grayscale(A, px);
+        for (let i = 0; i < n; i++) if (js1[i] !== wa[i]) { same = false; break; }
+      } else {
+        js1.set(base); jsBlur(js1, js2, js3, size, size, RADIUS);
+        wa.set(base); wasm.blur(A, B, C, size, size, RADIUS);
+        for (let i = 0; i < n; i++) if (js3[i] !== wc[i]) { same = false; break; }
+      }
+      allMatch = allMatch && same;
+
+      const r = { size, op, js: median(tJs), wasm: median(tW), copy: median(tWC) };
+      results.push(r);
+      const ratioCompute = r.js / r.wasm;
+      const ratioCopy = r.js / r.copy;
+
+      tbody.insertAdjacentHTML("beforeend", `
+        <tr>
+          <td>${size}x${size}</td>
+          <td>${op === "gray" ? "Grayscale" : "Blur"}</td>
+          <td>${fmt(r.js)}</td>
+          <td>${fmt(r.wasm)}</td>
+          <td>${fmt(r.copy)}</td>
+          <td><span class="speedup ${ratioCompute < 1 ? "slow" : ""}">${ratioCompute.toFixed(2)}x</span></td>
+          <td><span class="speedup ${ratioCopy < 1 ? "slow" : ""}">${ratioCopy.toFixed(2)}x</span></td>
+        </tr>`);
+    }
+  }
+
+  const maxCompute = Math.max(...results.map(r => r.js / r.wasm));
+  const maxCopy = Math.max(...results.map(r => r.js / r.copy));
+  document.getElementById("kpiCompute").textContent = maxCompute.toFixed(2) + "x";
+  document.getElementById("kpiCopy").textContent = maxCopy.toFixed(2) + "x";
+  const kpiMatch = document.getElementById("kpiMatch");
+  kpiMatch.textContent = allMatch ? "IDENTICAL" : "MISMATCH";
+  kpiMatch.style.color = allMatch ? "var(--ok)" : "var(--err)";
+
+  status.textContent = "Done.";
+  const checkEl = document.getElementById("check");
+  checkEl.className = "check " + (allMatch ? "ok" : "err");
+  checkEl.textContent = allMatch
+    ? "Output check: JavaScript and WebAssembly produced identical pixels for every size and filter."
+    : "Output check: DIFFERENT pixels between JavaScript and WebAssembly.";
+  drawCharts();
+}
+
+function chartSvg(op, title) {
+  const rows = results.filter(r => r.op === op);
+  const W = 520, H = 250, L = 52, B = 36, T = 14, R = 12;
+  const vals = rows.flatMap(r => [r.js, r.wasm, r.copy]).map(v => Math.max(v, 0.01));
+  const lo = Math.pow(10, Math.floor(Math.log10(Math.min(...vals))));
+  const hi = Math.pow(10, Math.ceil(Math.log10(Math.max(...vals))));
+  const yPos = v => T + (H - T - B) * (1 - (Math.log10(v) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo)));
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${title}" font-family="Segoe UI,Arial" font-size="11">`;
+  for (let v = lo; v <= hi * 1.001; v *= 10) {
+    const yy = yPos(v);
+    svg += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#e2dfd7"/>`;
+    svg += `<text x="${L - 6}" y="${yy + 4}" text-anchor="end" fill="#5a6772">${v}</text>`;
+  }
+  const gw = (W - L - R) / rows.length;
+  const bw = gw / 4;
+  rows.forEach((r, i) => {
+    [[r.js, "#d69316"], [r.wasm, "#3858d6"], [r.copy, "#b83b6a"]].forEach(([v, color], k) => {
+      const safe = Math.max(v, lo);
+      const top = yPos(safe);
+      const x = L + i * gw + bw * (k + 0.5);
+      svg += `<rect x="${x}" y="${top}" width="${bw * 0.9}" height="${Math.max(1, yPos(lo) - top)}" rx="2.5" fill="${color}"/>`;
+    });
+    svg += `<text x="${L + i * gw + gw / 2}" y="${H - 11}" text-anchor="middle" fill="#162028">${r.size}</text>`;
+  });
+  svg += `<text x="13" y="${H / 2}" fill="#5a6772" transform="rotate(-90 13 ${H / 2})" text-anchor="middle">ms (log)</text></svg>`;
+  return svg;
+}
+
+function drawCharts() {
+  document.getElementById("charts").innerHTML = `
+    <div class="chart-card"><h3>Grayscale: time by image size</h3>${chartSvg("gray", "Grayscale chart")}</div>
+    <div class="chart-card"><h3>Blur: time by image size</h3>${chartSvg("blur", "Blur chart")}</div>`;
+}
+
+document.getElementById("run").addEventListener("click", async function () {
+  const csvBtn = document.getElementById("csv");
+  this.disabled = true;
+  csvBtn.disabled = true;
+  try {
+    await benchmark();
+    csvBtn.disabled = false;
+  } catch (e) {
+    document.getElementById("status").textContent = "Error: " + e.message;
+  } finally {
+    this.disabled = false;
+  }
+});
+
+document.getElementById("csv").addEventListener("click", () => {
+  const lines = ["size,filter,js_ms,wasm_compute_ms,wasm_with_copy_ms"];
+  for (const r of results) {
+    lines.push([r.size, r.op, r.js.toFixed(3), r.wasm.toFixed(3), r.copy.toFixed(3)].join(","));
+  }
+  const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: "wasm-results.csv" });
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+const video = document.getElementById("video");
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d", { willReadFrequently: true });
+const camBtn = document.getElementById("camBtn");
+const camstat = document.getElementById("camstat");
+let stream = null, camOn = false, frames = 0, acc = 0, last = performance.now();
+
+function stopCam() {
+  camOn = false;
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  camBtn.textContent = "Start camera";
+  camstat.textContent = "Camera is off.";
+}
+
+camBtn.addEventListener("click", async () => {
+  if (camOn) return stopCam();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+    video.srcObject = stream;
+    await video.play();
+  } catch (e) {
+    stopCam();
+    camstat.textContent = "Camera error: " + e.message;
+    return;
+  }
+  camOn = true;
+  camBtn.textContent = "Stop camera";
+  frames = 0; acc = 0; last = performance.now();
+  requestAnimationFrame(loop);
+});
+
+function loop() {
+  if (!camOn) return;
+  const W = cv.width, H = cv.height, px = W * H, n = px * 4;
+  ctx.drawImage(video, 0, 0, W, H);
+  const img = ctx.getImageData(0, 0, W, H);
+  const data = img.data;
+  const engine = document.getElementById("engine").value;
+  const filter = document.getElementById("filter").value;
+
+  const t0 = performance.now();
+  if (engine === "wasm") {
+    ensure(3 * n);
+    const A = BASE, B = BASE + n, C = BASE + 2 * n;
+    new Uint8Array(mem.buffer, A, n).set(data);
+    if (filter === "gray") {
+      wasm.grayscale(A, px);
+      data.set(new Uint8Array(mem.buffer, A, n));
+    } else {
+      wasm.blur(A, B, C, W, H, RADIUS);
+      data.set(new Uint8Array(mem.buffer, C, n));
+    }
+  } else if (filter === "gray") {
+    jsGray(data, px);
+  } else {
+    const tmp = new Uint8ClampedArray(n), out = new Uint8ClampedArray(n);
+    jsBlur(data, tmp, out, W, H, RADIUS);
+    data.set(out);
+  }
+  acc += performance.now() - t0;
+  frames++;
+  ctx.putImageData(img, 0, 0);
+
+  const now = performance.now();
+  if (now - last >= 1000) {
+    const fps = (frames * 1000 / (now - last)).toFixed(0);
+    camstat.textContent = `${engine.toUpperCase()} ${filter}: ${(acc / frames).toFixed(1)} ms/frame · ${fps} FPS`;
+    frames = 0; acc = 0; last = now;
+  }
+  requestAnimationFrame(loop);
+}
+
+loadWasm()
+  .then(() => { document.getElementById("status").textContent = "Ready. WebAssembly module loaded."; })
+  .catch(e => {
+    document.getElementById("status").textContent = "Could not load filter.wasm: " + e.message;
+    document.getElementById("run").disabled = true;
+  });
+</script>
+</body>
+</html>
